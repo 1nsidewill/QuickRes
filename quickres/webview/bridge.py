@@ -35,7 +35,7 @@ from quickres.monitors import PendingDisableGuard
 # Real domains this app actually opens via open_external: panel.html's own
 # `data-external` attributes are the source of truth for both -- the panel's
 # logo/title links to https://quickres.online/, and its GitHub button links
-# to https://github.com/lxzydev/QuickRes. The update-check host (lxzy.my,
+# to https://github.com/1nsidewill/QuickRes. The update-check host (lxzy.my,
 # quickres/__init__.py UPDATE_URL) is fetched directly via
 # updater.fetch_version_info(), never routed through open_external, so it is
 # deliberately NOT in this allowlist.

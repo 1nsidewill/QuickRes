@@ -96,7 +96,7 @@ def test_legacy_build_has_explicit_migration_instead_of_sdk_update(monkeypatch):
     monkeypatch.setattr(updater, '_create_manager', lambda: (_ for _ in ()).throw(RuntimeError('not installed')))
     info = updater.fetch_version_info()
     assert info['migration_required'] is True
-    assert info['installer_url'] == 'https://github.com/lxzydev/QuickRes/releases/latest'
+    assert info['installer_url'] == 'https://github.com/1nsidewill/QuickRes/releases/latest'
     assert updater.update_available('1.0.0', info) is False
 
 
@@ -108,7 +108,7 @@ def test_stable_and_preview_channels_are_explicit(monkeypatch):
     for version, prerelease, channel in [('1.3.0', False, 'win'), ('1.4.0-beta.1', True, 'win-beta')]:
         monkeypatch.setattr(updater, '__version__', version)
         updater._create_manager()
-        assert calls[-2] == (('https://github.com/lxzydev/QuickRes',), {'prerelease': prerelease})
+        assert calls[-2] == (('https://github.com/1nsidewill/QuickRes',), {'prerelease': prerelease})
         assert calls[-1] == (False, 10, channel)
 
 

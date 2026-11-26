@@ -10,7 +10,7 @@ from packaging.version import InvalidVersion, Version
 from quickres import __version__
 from quickres.config import log_msg
 
-REPOSITORY_URL = "https://github.com/lxzydev/QuickRes"
+REPOSITORY_URL = "https://github.com/1nsidewill/QuickRes"
 INSTALLER_URL = REPOSITORY_URL + "/releases/latest"
 _sessions = {}
 _sessions_lock = threading.Lock()

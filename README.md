@@ -6,12 +6,14 @@
 <p align="center">
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white" alt="Python 3.14"></a>
   <img src="https://img.shields.io/badge/Platform-Windows-0078D4" alt="Windows">
-  <a href="https://github.com/lxzydev/QuickRes/actions/workflows/ci.yml"><img src="https://github.com/lxzydev/QuickRes/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://github.com/lxzydev/QuickRes/releases"><img src="https://img.shields.io/github/v/release/lxzydev/QuickRes?logo=github&label=Release" alt="Latest public release"></a>
+  <a href="https://github.com/1nsidewill/QuickRes/actions/workflows/ci.yml"><img src="https://github.com/1nsidewill/QuickRes/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/1nsidewill/QuickRes/releases"><img src="https://img.shields.io/github/v/release/1nsidewill/QuickRes?logo=github&label=Release" alt="Latest public release"></a>
   <a href="https://discord.gg/46m74x3YMd"><img src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white" alt="Join our Discord server"></a>
 </p>
 
 Built with stretched resolutions for Valorant in mind, but it also works for general desktop resolution switching.
+
+This is a fork of [lxzydev/QuickRes](https://github.com/lxzydev/QuickRes) that adds a 1536 x 1080 quick preset. Its installer and in-app updates come from this fork's [releases](https://github.com/1nsidewill/QuickRes/releases).
 
 [False-ban information](https://sites.google.com/view/quickresonline/home)
 
@@ -87,7 +89,7 @@ QuickRes uses [pywebview](https://pywebview.flowrl.com/) for its GUI (the panel 
 pip install -r requirements.txt
 python -m PyInstaller --noconfirm --clean QuickRes.spec
 dotnet tool install -g vpk --version 1.2.161
-python scripts/release.py prepare --repository lxzydev/QuickRes
+python scripts/release.py prepare --repository 1nsidewill/QuickRes
 python scripts/release.py pack
 python scripts/release.py checksum
 ```
