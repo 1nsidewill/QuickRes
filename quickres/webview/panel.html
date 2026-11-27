@@ -710,6 +710,34 @@ async function refreshResolutionState() {
   }
 }
 
+function presetSizesKey(presets) {
+  return presets.map(function (p) { return p.width + 'x' + p.height; }).join(',');
+}
+
+// Regaining focus usually means the user is back from the GPU control panel,
+// possibly with a new custom resolution. Re-read the driver's mode list then
+// (the passive poll above only reuses the bridge's cached scan) and, when the
+// list itself changed, rebuild the hotkey selects too -- unless one of them
+// has focus, so an open select is never reset under the user.
+async function rescanResolutions() {
+  if (resolutionPollInFlight || document.hidden || !window.pywebview) return;
+  resolutionPollInFlight = true;
+  try {
+    const next = await call('rescan_resolutions', CALL_QUIET);
+    if (!resolutionStateChanged(next)) return;
+    const listChanged = presetSizesKey(next.presets) !== presetSizesKey(S.presets);
+    S.currentResolution = next.current_resolution;
+    S.presets = next.presets;
+    const active = document.activeElement;
+    const selecting = !!active && (active.id === 'qr-hotkey-native' || active.id === 'qr-hotkey-stretched');
+    if (listChanged && !selecting) renderResSection(S); else renderPresetCards(S);
+  } catch (_) {
+    // Same as the passive poll: the next focus or tick simply tries again.
+  } finally {
+    resolutionPollInFlight = false;
+  }
+}
+
 function startResolutionPolling() {
   if (resolutionPollTimer !== null) return;
   resolutionPollTimer = setInterval(refreshResolutionState, RESOLUTION_POLL_MS);
@@ -1488,13 +1516,7 @@ el('qr-panel').addEventListener('click', async function (e) {
       native_res: el('qr-hotkey-native').value,
       stretched_res: el('qr-hotkey-stretched').value,
     };
-    const d = await call('start_hotkey', profile.key, profile.native_res, profile.stretched_res);
-    if (d) {
-      Object.assign(S.hotkey, profile, { running: d.running, restore_pending: false });
-      S.hotkeyDraft = null;
-      renderHotkeySection(S);
-      startHotkeyPolling();
-    }
+    if (await startHotkeyWith(profile)) startHotkeyPolling();
     return;
   }
 
@@ -1645,6 +1667,18 @@ function applyHotkeyDefaults(state) {
   }
 }
 
+// Shared by the Start button and boot's auto-start: register the hotkey and
+// mirror the accepted profile into S. Starting the liveness poll is left to
+// the caller.
+async function startHotkeyWith(profile) {
+  const d = await call('start_hotkey', profile.key, profile.native_res, profile.stretched_res);
+  if (!d) return false;
+  Object.assign(S.hotkey, profile, { running: d.running, restore_pending: false });
+  S.hotkeyDraft = null;
+  renderHotkeySection(S);
+  return true;
+}
+
 /* ==S9 BOOT== */
 function showBootError() {
   cls(el('qr-boot-error'), 'qr-boot-error', 'qr-boot-error-visible');
@@ -1669,6 +1703,12 @@ async function boot() {
   S.monitors = initial.monitors;
   S.pending = initial.pending;
   S.faq = initial.faq.map(function (item) { return { q: item.q, a: item.a, open: false }; });
+  // Every successful start_hotkey saves its profile, so a stored native and
+  // stretched resolution means the user has started this hotkey before --
+  // boot listens with it straight away (below). A first run only has the
+  // client-side defaults and still waits for Start instead of grabbing a key
+  // nobody chose. Read before applyHotkeyDefaults fills the blanks.
+  const savedProfile = !!(initial.hotkey.native_res && initial.hotkey.stretched_res);
   applyHotkeyDefaults(S);
   renderAll(S);
   startResolutionPolling();
@@ -1683,12 +1723,16 @@ async function boot() {
   // notice banner and modal update themselves as the recovery settles
   // instead of requiring the user to keep closing and reopening the modal.
   if (guardStillUnresolved()) startGuardPolling();
+  if (savedProfile && !S.hotkey.running && !S.hotkey.restore_pending) {
+    const profile = { key: S.hotkey.key, native_res: S.hotkey.native_res, stretched_res: S.hotkey.stretched_res };
+    if (await startHotkeyWith(profile)) startHotkeyPolling();
+  }
 }
 
-window.addEventListener('focus', refreshResolutionState);
+window.addEventListener('focus', rescanResolutions);
 if (document.addEventListener) {
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) refreshResolutionState();
+    if (!document.hidden) rescanResolutions();
   });
 }
 

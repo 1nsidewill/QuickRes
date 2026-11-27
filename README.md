@@ -13,7 +13,13 @@
 
 Built with stretched resolutions for Valorant in mind, but it also works for general desktop resolution switching.
 
-This is a fork of [lxzydev/QuickRes](https://github.com/lxzydev/QuickRes) that adds a 1536 x 1080 quick preset. Its installer and in-app updates come from this fork's [releases](https://github.com/1nsidewill/QuickRes/releases).
+This is a fork of [lxzydev/QuickRes](https://github.com/lxzydev/QuickRes) with three changes:
+
+- A 1536 x 1080 quick preset.
+- Custom resolutions you registered with your GPU driver show up in the list, as long as they share the current height (stretched resolutions do). The list is rescanned whenever the QuickRes window regains focus.
+- QuickRes starts listening with the last hotkey profile you started as soon as it opens. A first run still waits for **Start Hotkey**.
+
+Its installer and in-app updates come from this fork's [releases](https://github.com/1nsidewill/QuickRes/releases).
 
 [False-ban information](https://sites.google.com/view/quickresonline/home)
 

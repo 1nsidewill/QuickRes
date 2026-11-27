@@ -565,24 +565,37 @@ class Api:
         # below. Reset to 1 every time a genuinely new guard is armed.
         self._pending_guard_attempt = 0
         self._gpu_vendors = None
+        # (height, presets) from the last display.get_driver_presets scan --
+        # see _resolution_state.
+        self._driver_presets = None
 
     # -- Read-only / simple methods ------------------------------------------
 
-    def _resolution_state(self):
+    def _resolution_state(self, rescan=False):
         """Read the actual desktop mode and classify the quick presets.
 
         Kept in one helper because the panel needs the exact same snapshot at
         boot and during its lightweight external-display-change refresh.
+
+        Driver-registered custom resolutions at the current height follow
+        QUICK_LIST. Enumerating every driver mode costs more than reading the
+        current one, so that scan is cached and only redone on `rescan` (boot
+        and window focus) or when the current height changes -- the 2-second
+        poll, which can keep running while a game is up, never re-queries the
+        driver's mode list on its own.
         """
         current = display.get_current_resolution()
         current_wh = current or (display.QUICK_LIST[0][1], display.QUICK_LIST[0][2])
+        cached = self._driver_presets
+        if rescan or cached is None or cached[0] != current_wh[1]:
+            cached = self._driver_presets = (current_wh[1], display.get_driver_presets(current_wh[1]))
         presets = [
             {
                 "label": label, "width": width, "height": height,
                 "kind": display.classify_resolution(width, height, *current_wh),
                 "aspect_ratio": display.aspect_ratio_label(width, height),
             }
-            for label, width, height in display.QUICK_LIST
+            for label, width, height in display.QUICK_LIST + cached[1]
         ]
         return {
             "current_resolution": {"width": current[0], "height": current[1]} if current else None,
@@ -596,7 +609,7 @@ class Api:
         lang_setting = cfg.get("language", "auto")
         resolved_lang = i18n.resolve_language(lang_setting)
         i18n.set_language(resolved_lang)
-        resolution_state = self._resolution_state()
+        resolution_state = self._resolution_state(rescan=True)
         return {
             "theme": theme,
             "version": __version__,
@@ -630,6 +643,14 @@ class Api:
     def get_resolution_state(self):
         """Current OS resolution for the panel's low-cost refresh loop."""
         return self._resolution_state()
+
+    @bridge_op()
+    def rescan_resolutions(self):
+        """Same snapshot as get_resolution_state, but re-reads the driver's
+        mode list first -- the panel calls this when its window regains
+        focus, so a custom resolution created in the GPU control panel while
+        QuickRes was open shows up straight away."""
+        return self._resolution_state(rescan=True)
 
     @bridge_op()
     def set_theme(self, theme):

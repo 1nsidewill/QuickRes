@@ -121,6 +121,23 @@ def get_supported_resolutions() -> set:
     return supported
 
 
+def get_driver_presets(height: int) -> list[tuple[str, int, int]]:
+    """Driver-registered modes at `height` that QUICK_LIST lacks, widest
+    first, in QUICK_LIST's (label, width, height) shape.
+
+    Custom resolutions created in NVIDIA/AMD/Intel software land in the
+    driver's mode list, and a stretched resolution keeps the native height,
+    so matching the current height picks them up without dragging in every
+    standard mode the GPU scaler also exposes (800x600, 1366x768, ...).
+    """
+    quick = {(w, h) for _, w, h in QUICK_LIST}
+    found = sorted(
+        ((w, h) for w, h in get_supported_resolutions() if h == height and (w, h) not in quick),
+        reverse=True,
+    )
+    return [(f"{w} x {h}", w, h) for w, h in found]
+
+
 def get_max_refresh_rate(width: int, height: int) -> int:
     """Highest registered dmDisplayFrequency among modes matching width x
     height exactly. Returns 0 when no registered mode matches, or when
