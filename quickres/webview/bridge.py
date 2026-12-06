@@ -741,6 +741,24 @@ class Api:
         return {"opened": vendor}
 
     @bridge_op()
+    def save_hotkey_profile(self, key, native, stretched):
+        """Store a hotkey profile without starting it. The panel calls this
+        when the key or a resolution changes while the hotkey is stopped, so
+        the choice survives a restart (fork) -- start_hotkey stores the same
+        three settings when it starts."""
+        if key not in HOTKEY_OPTIONS:
+            raise ValueError(f"Unknown hotkey: {key!r}")
+        native_wh = _coerce_wh(native)
+        stretched_wh = _coerce_wh(stretched)
+        profile = {
+            "hotkey": key,
+            "native_res": f"{native_wh[0]}x{native_wh[1]}",
+            "stretched_res": f"{stretched_wh[0]}x{stretched_wh[1]}",
+        }
+        config.update_config(profile)
+        return profile
+
+    @bridge_op()
     def start_hotkey(self, key, native, stretched):
         # This used to silently no-op
         # (return {"running": True} without touching config/toggle/registered

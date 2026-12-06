@@ -1451,6 +1451,8 @@ el('qr-panel').addEventListener('change', function (e) {
     S.hotkeyDraft = Object.assign({}, S.hotkeyDraft || S.hotkey);
     S.hotkeyDraft[field] = e.target.value;
     el('qr-hotkey-summary').textContent = S.hotkey.running ? S.hotkey.key : S.hotkeyDraft.key;
+    hotkeyCommit = hotkeyCommit.then(commitHotkeyDraft);
+    return hotkeyCommit;
   }
 });
 
@@ -1667,16 +1669,48 @@ function applyHotkeyDefaults(state) {
   }
 }
 
-// Shared by the Start button and boot's auto-start: register the hotkey and
-// mirror the accepted profile into S. Starting the liveness poll is left to
-// the caller.
+// Shared by the Start button, boot's auto-start and commitHotkeyDraft: register
+// the hotkey and mirror the accepted profile into S. A draft edited while the
+// call was in flight is kept for the next commit. Starting the liveness poll
+// is left to the caller.
 async function startHotkeyWith(profile) {
+  const draft = S.hotkeyDraft;
   const d = await call('start_hotkey', profile.key, profile.native_res, profile.stretched_res);
   if (!d) return false;
   Object.assign(S.hotkey, profile, { running: d.running, restore_pending: false });
-  S.hotkeyDraft = null;
+  if (S.hotkeyDraft === draft) S.hotkeyDraft = null;
   renderHotkeySection(S);
   return true;
+}
+
+// Boot starts the saved profile, so the Start button is usually hidden and an
+// edited key or resolution would otherwise stay a draft that is never applied
+// or saved. Each edit commits instead: a stopped hotkey stores it, a running
+// one restarts with it (start_hotkey stores it too). Edits queue on
+// hotkeyCommit so a quick second change never races a start/stop in flight.
+let hotkeyCommit = Promise.resolve();
+
+async function commitHotkeyDraft() {
+  if (!S.hotkeyDraft || S.hotkey.restore_pending) return;
+  const unchanged = ['key', 'native_res', 'stretched_res'].every(function (k) { return S.hotkeyDraft[k] === S.hotkey[k]; });
+  if (unchanged) { S.hotkeyDraft = null; renderHotkeySection(S); return; }
+  if (!S.hotkey.running) {
+    const draft = S.hotkeyDraft;
+    if (await call('save_hotkey_profile', draft.key, draft.native_res, draft.stretched_res)) {
+      Object.assign(S.hotkey, { key: draft.key, native_res: draft.native_res, stretched_res: draft.stretched_res });
+      if (S.hotkeyDraft === draft) S.hotkeyDraft = null;
+      renderHotkeySection(S);
+    }
+    return;
+  }
+  const stopped = await call('stop_hotkey');
+  if (!stopped) { startHotkeyPolling(); return; }
+  S.hotkey.running = stopped.running;
+  S.hotkey.restore_pending = false;
+  stopHotkeyPolling();
+  const latest = S.hotkeyDraft || S.hotkey;
+  const profile = { key: latest.key, native_res: latest.native_res, stretched_res: latest.stretched_res };
+  if (await startHotkeyWith(profile)) startHotkeyPolling(); else renderHotkeySection(S);
 }
 
 /* ==S9 BOOT== */

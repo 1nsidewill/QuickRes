@@ -82,3 +82,61 @@ def test_focus_rescan_adds_new_driver_resolutions_to_cards_and_hotkey_selects(sc
 })().catch(e => fail(e.stack));
 """)
     assert result == {"rescans": 1, "before": 2, "after": 3, "presets": [1920, 1536, 1650]}
+
+
+_EDIT_API = r"""
+  const calls = [];
+  window.pywebview = {api:{
+    stop_hotkey: async () => { calls.push(['stop']); return {ok:true, data:{running:false}}; },
+    start_hotkey: async (...args) => { calls.push(['start', ...args]); return {ok:true, data:{running:true}}; },
+    save_hotkey_profile: async (...args) => { calls.push(['save', ...args]); return {ok:true, data:{}}; },
+  }};
+  const change = el('qr-panel').__handlers.change[0];
+  const edit = (id, value) => { el(id).value = value; return change({target:el(id)}); };
+"""
+
+
+def test_edits_while_running_restart_once_with_the_latest_profile(script):
+    result = _run_harness(script, r"""
+(async () => {
+""" + _EDIT_API + r"""
+  S.hotkey = {key:'F6', native_res:'1920x1080', stretched_res:'1536x1080', running:true, restore_pending:false};
+  edit('qr-hotkey-stretched', '1440x1080');
+  await edit('qr-hotkey-key', 'F7');
+  console.log(JSON.stringify({calls, hotkey:S.hotkey, draft:S.hotkeyDraft}));
+  process.exit(0);
+})().catch(e => fail(e.stack));
+""")
+    assert result == {
+        "calls": [["stop"], ["start", "F7", "1920x1080", "1440x1080"]],
+        "hotkey": {"key": "F7", "native_res": "1920x1080", "stretched_res": "1440x1080",
+                   "running": True, "restore_pending": False},
+        "draft": None,
+    }
+
+
+def test_edit_while_stopped_is_saved_without_starting(script):
+    result = _run_harness(script, r"""
+(async () => {
+""" + _EDIT_API + r"""
+  S.hotkey = {key:'F6', native_res:'1920x1080', stretched_res:'1536x1080', running:false, restore_pending:false};
+  await edit('qr-hotkey-stretched', '1440x1080');
+  console.log(JSON.stringify({calls, stretched:S.hotkey.stretched_res, running:S.hotkey.running, draft:S.hotkeyDraft}));
+  process.exit(0);
+})().catch(e => fail(e.stack));
+""")
+    assert result == {"calls": [["save", "F6", "1920x1080", "1440x1080"]], "stretched": "1440x1080",
+                      "running": False, "draft": None}
+
+
+def test_edit_back_to_the_running_profile_does_not_restart(script):
+    result = _run_harness(script, r"""
+(async () => {
+""" + _EDIT_API + r"""
+  S.hotkey = {key:'F6', native_res:'1920x1080', stretched_res:'1536x1080', running:true, restore_pending:false};
+  await edit('qr-hotkey-stretched', '1536x1080');
+  console.log(JSON.stringify({calls, draft:S.hotkeyDraft}));
+  process.exit(0);
+})().catch(e => fail(e.stack));
+""")
+    assert result == {"calls": [], "draft": None}
